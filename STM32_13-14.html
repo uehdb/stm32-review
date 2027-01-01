@@ -15,7 +15,7 @@ let state=fresh(),persist=true;
 try{let v=ReviewCloud.readLocal(key);if(v?.answers&&v?.marks&&v?.graded)state={...fresh(),...v}}catch{persist=false};
 const esc=s=>String(s??"").replace(/[&<>"']/g,a=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[a]));
 const norm=s=>String(s??"").normalize("NFKC").replace(/\s+/g,"").toUpperCase();
-function shuffled(q){let a=Object.entries(q.o||{});if(q.t===1)return a;let s=2166136261;for(const ch of q.id){s=Math.imul(s^ch.charCodeAt(0),16777619)>>>0}for(let i=a.length-1;i>0;i--){s=(Math.imul(s,1664525)+1013904223)>>>0;let j=s%(i+1);[a[i],a[j]]=[a[j],a[i]]}return a}
+function shuffled(q){let a=Object.entries(q.o||{});if(q.t===1||q.orderSensitive)return a;let s=2166136261;for(const ch of q.id){s=Math.imul(s^ch.charCodeAt(0),16777619)>>>0}for(let i=a.length-1;i>0;i--){s=(Math.imul(s,1664525)+1013904223)>>>0;let j=s%(i+1);[a[i],a[j]]=[a[j],a[i]]}return a}
 const byId=Object.fromEntries(bank.map(q=>[q.id,q]));
 const aliases={"P047":{"to":"P047","map":{},"changed":true,"reset":true}};
 // Keep old records for audit. Migrate only mapped choices, preserve marks and history.
