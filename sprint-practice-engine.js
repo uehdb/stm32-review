@@ -8,9 +8,9 @@ async function start({bank,chapters,key,aliases,focusIds,focusTitle}){
   // Work on an independent clone: never mutate ReviewCloud's cached state before saveLocal.
   let state=R.prepare(old?JSON.parse(JSON.stringify(old)):null,bank,aliases);
   const byId=Object.fromEntries(bank.map(q=>[q.id,q]));
-  const focus=Array.isArray(focusIds)?[...new Set(focusIds)].filter(id=>byId[id]&&byId[id].scope==='PPT知识题'&&!byId[id].skip&&!byId[id].issue):null;
+  const focus=Array.isArray(focusIds)?[...new Set(focusIds)].filter(id=>byId[id]&&byId[id].pptCovered===true&&!byId[id].skip&&!byId[id].issue):null;
   const focusSet=focus?new Set(focus):null;
-  if(!['ppt','other','issues'].includes(state.scope))state.scope='ppt';
+  if(!['arm','ppt','other','issues'].includes(state.scope))state.scope='arm';
   if(!['all','unanswered','marked','wrong'].includes(state.filter))state.filter='all';
   if(!['all','0','1','2'].includes(state.type))state.type='all';
   if(state.chapter!=='all'&&!chapters.some(x=>String(x.c)===String(state.chapter)))state.chapter='all';
@@ -24,7 +24,7 @@ async function start({bank,chapters,key,aliases,focusIds,focusTitle}){
     if(focusSet)return focusSet.has(q.id);
     let search=N(state.search);
     return (state.chapter==='all'||String(q.c)===String(state.chapter))&&(state.type==='all'||String(q.t)===state.type)&&
-      (state.scope==='ppt'&&q.scope==='PPT知识题'||state.scope==='other'&&q.scope==='其他'||state.scope==='issues'&&q.issue)&&
+      (state.scope==='arm'&&q.scope==='ARM网上题'||state.scope==='ppt'&&q.scope==='AI生成题'||state.scope==='other'&&q.scope==='其他'||state.scope==='issues'&&q.issue)&&
       (!search||N([q.id,q.q,q.topic,...Object.values(q.o||{}),...(q.sources||[])].join(' ')).includes(search));
   }
   function filtered(){if(focus)return focus.map(id=>byId[id]);return bank.filter(matches).filter(q=>state.filter==='all'||state.filter==='unanswered'&&!hasGrade(q)||state.filter==='marked'&&state.marks[q.id]||state.filter==='wrong'&&state.wrongBook[q.id]?.pending)}
@@ -79,7 +79,7 @@ async function start({bank,chapters,key,aliases,focusIds,focusTitle}){
     }
     if(q.skip&&!g)controls='<button id="skip-show" class="primary">查看参考说明</button>';
     let rec=state.wrongBook[q.id],tag=rec?(rec.pending?'待复习':'已纠正'):'';
-    return '<article class="panel focus-question" id="card-'+E(q.id)+'"><div class="row"><span class="qn">'+E(q.id+' · '+['单选','判断','填空'][q.t])+'</span><span class="tag">第 '+q.c+' 章</span><span class="tag">'+E(q.scope==='PPT知识题'?'PPT知识点题':q.scope)+'</span>'+(q.issue?'<span class="tag orange">瑕疵题2.0</span>':'')+(tag?'<span class="tag '+(rec.pending?'orange':'')+'">'+tag+(rec.count?' · 错 '+Number(rec.count)+' 次':'')+'</span>':'')+'<span class="sp"></span><button id="flag" type="button" class="'+(state.marks[q.id]?'mark':'')+'">'+(state.marks[q.id]?'★ 已标记':'☆ 标记')+'</button></div><div class="qtext">'+E(q.q)+'</div><p class="sub">'+(g?'已检测，可阅读解析或重做。':q.t===2?'输入后按 Enter 或点击检查答案。':'点击选项后立即判分。')+'</p>'+controls+feedback(q,g)+(g?'<div class="row sep"><button id="retry-question" type="button">再做一次</button><a class="link" href="wrongbook.html">打开错题本</a></div>':'')+'</article>';
+    return '<article class="panel focus-question" id="card-'+E(q.id)+'"><div class="row"><span class="qn">'+E(q.id+' · '+['单选','判断','填空'][q.t])+'</span><span class="tag">第 '+q.c+' 章</span><span class="tag">'+E(q.scope)+'</span>'+(q.issue?'<span class="tag orange">瑕疵题2.0</span>':'')+(tag?'<span class="tag '+(rec.pending?'orange':'')+'">'+tag+(rec.count?' · 错 '+Number(rec.count)+' 次':'')+'</span>':'')+'<span class="sp"></span><button id="flag" type="button" class="'+(state.marks[q.id]?'mark':'')+'">'+(state.marks[q.id]?'★ 已标记':'☆ 标记')+'</button></div><div class="qtext">'+E(q.q)+'</div><p class="sub">'+(g?'已检测，可阅读解析或重做。':q.t===2?'输入后按 Enter 或点击检查答案。':'点击选项后立即判分。')+'</p>'+controls+feedback(q,g)+(g?'<div class="row sep"><button id="retry-question" type="button">再做一次</button><a class="link" href="wrongbook.html">打开错题本</a></div>':'')+'</article>';
   }
   function render(){
     let q=active();let el=$('questions');

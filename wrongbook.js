@@ -8,7 +8,7 @@ let rows=[],page=0,serial=0,loaded=false,failed=0;
 const cached=new Map();
 async function getBank(m){
  if(cached.has(m.file))return cached.get(m.file);
- const p=(async()=>{const reply=await fetch(m.file);if(!reply.ok)throw Error('题库获取失败');
+ const p=(async()=>{const reply=await fetch(m.file,{cache:'no-cache'});if(!reply.ok)throw Error('题库获取失败');
   let src=await reply.text(),pack=src.match(/atob\("([A-Za-z0-9+/=]+)"\)/),am=src.match(/const aliases=(\{[^\r\n]*\});/);
   if(!pack||!am)throw Error('题库格式不兼容');
   let bank=await new Response(new Blob([Uint8Array.from(atob(pack[1]),c=>c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('gzip'))).json();
@@ -21,7 +21,7 @@ async function refresh(){
  if(!loaded)$('statusMessage').textContent='正在读取各章节错题记录…';
  let results=await Promise.all(modules.map(async m=>{
    let s=ReviewCloud.readLocal(m.key);if(!s||(!Object.keys(s.wrongBook||{}).length&&!hasOld(s)))return [];
-   try{let {bank,aliases}=await getBank(m),records=R.derive(s,bank,aliases),map=Object.fromEntries(bank.map(q=>[q.id,q]));
+   try{let {bank,aliases}=await getBank(m),records=R.prepare(JSON.parse(JSON.stringify(s)),bank,aliases).wrongBook,map=Object.fromEntries(bank.map(q=>[q.id,q]));
      return Object.entries(records).filter(([id])=>map[id]).map(([id,record])=>({q:map[id],record,file:m.file,key:m.key}));
    }catch(e){return null}
  }));
@@ -33,7 +33,7 @@ function activeRows(){let ch=$('chapter').value,st=$('status').value,ty=$('type'
 }
 function time(x){if(!x)return '旧版记录，时间未知';let d=new Date(x);return isNaN(d.getTime())?'时间未知':d.toLocaleString('zh-CN')}
 function card(item){let {q,record:r,file}=item;
- return '<article class="wb-card"><div class="wb-card-header"><span class="wb-badge '+(r.pending?'pending':'')+'">'+(r.pending?'待复习':'已纠正')+'</span><span>第 '+q.c+' 章</span><span>'+E(q.id)+'</span><span>'+['单选','判断','填空'][q.t]+'</span><span>'+E(q.scope==='PPT知识题'?'PPT知识点题':q.scope||'')+'</span></div><h3>'+E(q.q)+'</h3><p class="muted">答错 '+Number(r.count)+' 次'+(r.legacy?'（旧版至少）':'')+' · 最近错答：'+E(time(r.lastWrongAt))+'</p>'+(r.correctedAt?'<p class="muted">最近纠正：'+E(time(r.correctedAt))+'</p>':'')+'<details><summary>查看上次错误答案与正确答案</summary><p>错误答案：'+E(r.lastWrongText||'旧版答案不可可靠还原')+'</p><p>参考答案：<strong>'+E(R.answerText(q,q.k))+'</strong></p><p>'+E(q.note||'见本章知识点。')+'</p></details><div class="actions"><a href="notes.html#c'+q.c+'">复习知识点</a><a class="button" href="'+E(file)+'?review='+encodeURIComponent(q.id)+'&ch='+q.c+'">重做这道题</a></div></article>';
+ return '<article class="wb-card"><div class="wb-card-header"><span class="wb-badge '+(r.pending?'pending':'')+'">'+(r.pending?'待复习':'已纠正')+'</span><span>第 '+q.c+' 章</span><span>'+E(q.id)+'</span><span>'+['单选','判断','填空'][q.t]+'</span><span>'+E(q.scope||'')+'</span></div><h3>'+E(q.q)+'</h3><p class="muted">答错 '+Number(r.count)+' 次'+(r.legacy?'（旧版至少）':'')+' · 最近错答：'+E(time(r.lastWrongAt))+'</p>'+(r.correctedAt?'<p class="muted">最近纠正：'+E(time(r.correctedAt))+'</p>':'')+'<details><summary>查看上次错误答案与正确答案</summary><p>错误答案：'+E(r.lastWrongText||'旧版答案不可可靠还原')+'</p><p>参考答案：<strong>'+E(R.answerText(q,q.k))+'</strong></p><p>'+E(q.note||'见本章知识点。')+'</p></details><div class="actions"><a href="notes.html#c'+q.c+'">复习知识点</a><a class="button" href="'+E(file)+'?review='+encodeURIComponent(q.id)+'&ch='+q.c+'">重做这道题</a></div></article>';
 }
 function draw(){
  const pending=rows.filter(x=>x.record.pending).length;$('pendingCount').textContent=String(pending);$('fixedCount').textContent=String(rows.length-pending);$('mistakeCount').textContent=String(rows.reduce((n,x)=>n+(Number(x.record.count)||1),0));
